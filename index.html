@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="給料管理">
+  <meta name="theme-color" content="#4f46e5">
+  <title>給料管理 - シフト打刻・給料計算</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-sub: #64748b;
+      --text-muted: #94a3b8;
+      --primary: #4f46e5;
+      --primary-dark: #4338ca;
+      --primary-soft: #eef2ff;
+      --emerald: #059669;
+      --emerald-dark: #047857;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --rose: #e11d48;
+      --rose-dark: #be123c;
+      --rose-soft: #fff1f2;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --nav-height: 64px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ヘッダー（Safe Area Top対応） */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding-top: var(--safe-top);
+    }
+
+    .header-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      height: 56px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-clock {
+      font-size: 11px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .header-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .header-btn:active {
+      transform: scale(0.96);
+    }
+
+    .header-btn.pwa-active {
+      background: var(--emerald-soft);
+      border-color: #a7f3d0;
+      color: var(--emerald-dark);
+    }
+
+    /* メインコンテナ */
+    .app-main {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 16px 14px calc(var(--nav-height) + var(--safe-bottom) + 24px);
+    }
+
+    .tab-view {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* カード共通 */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text);
+    }
+
+    /* クイックサマリー（ホーム上部） */
+    .quick-summary {
+      background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+      color: #fff;
+      border: none;
+      box-shadow: 0 8px 20px rgba(79, 70, 229, 0.22);
+    }
+
+    .quick-summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 600;
+    }
+
+    .quick-summary-amount {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 4px 0 12px;
+    }
+
+    .quick-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .quick-stat-label {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .quick-stat-val {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* 打刻パネル */
+    .punch-card {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    .punch-idle {
+      padding: 26px 18px;
+      text-align: center;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--text-sub);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .big-clock {
+      font-size: 42px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 14px 0 4px;
+      color: var(--text);
+    }
+
+    .big-date {
+      font-size: 13px;
+      color: var(--text-sub);
+      font-weight: 600;
+      margin-bottom: 22px;
+    }
+
+    .working-banner {
+      background: var(--emerald);
+      color: #fff;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 0.2s;
+    }
+
+    .working-banner.on-break {
+      background: var(--amber);
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fff;
+      display: inline-block;
+      margin-right: 6px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .working-body {
+      padding: 18px;
+    }
+
+    .live-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .metric-box.highlight {
+      background: var(--primary-soft);
+      border-color: #c7d2fe;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .metric-box.highlight .metric-label {
+      color: var(--primary);
+    }
+
+    .metric-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .metric-box.highlight .metric-value {
+      color: var(--primary-dark);
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-top: 4px;
+    }
+
+    .live-sub-bar {
+      display: flex;
+      justify-content: space-around;
+      background: var(--surface-2);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 16px;
+    }
+
+    .live-sub-bar strong {
+      color: var(--text);
+    }
+
+    /* ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px 18px;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s, opacity 0.15s;
+      width: 100%;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+    }
+
+    .btn-rose {
+      background: var(--rose);
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+    }
+
+    .btn-amber-soft {
+      background: var(--amber-soft);
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+
+    .btn-emerald-soft {
+      background: var(--emerald-soft);
+      color: var(--emerald-dark);
+      border: 1px solid #a7f3d0;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost-danger {
+      background: transparent;
+      color: var(--rose);
+      font-size: 13px;
+      padding: 8px 12px;
+      margin-top: 8px;
+    }
+
+    .btn-sm {
+      padding: 8px 12px;
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+      width: auto;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* 月セレクター */
+    .month-selector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .month-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .month-label {
+      font-size: 17px;
+      font-weight: 800;
+      min-width: 112px;
+      text-align: center;
+    }
+
+    /* 月間サマリー内訳 */
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .breakdown-item {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .breakdown-item strong {
+      font-size: 13px;
+    }
+
+    /* シフト履歴リスト */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 18px 0 10px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .shift-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .shift-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .shift-date {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .dow-sun { color: var(--rose); }
+    .dow-sat { color: #2563eb; }
+    .dow-wk { color: var(--text-sub); }
+
+    .shift-time-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .badge-next {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 800;
+    }
+
+    .badge-custom {
+      background: var(--amber-soft);
+      color: #b45309;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+
+    .shift-pay {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text);
+      text-align: right;
+    }
+
+    .shift-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: 8px;
+    }
+
+    .shift-meta .night-tag {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .shift-memo {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-sub);
+      background: var(--surface-2);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .shift-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      background: var(--surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: var(--radius-lg);
+      color: var(--text-sub);
+    }
+
+    /* フォーム要素 */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 5px;
+    }
+
+    .form-input, .form-select, .form-textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .form-input:focus, .form-select:focus, .form-textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .segment-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .segment-btn {
+      border: none;
+      background: transparent;
+      padding: 8px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      cursor: pointer;
+    }
+
+    .segment-btn.active {
+      background: var(--primary);
+      color: #fff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+    }
+
+    .sub-box {
+      background: var(--primary-soft);
+      border: 1px solid #c7d2fe;
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .backup-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .backup-badge.warn {
+      background: var(--amber-soft);
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+
+    .backup-badge.ok {
+      background: var(--emerald-soft);
+      color: var(--emerald-dark);
+      border: 1px solid #a7f3d0;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 16px 0;
+    }
+
+    /* ボトムナビゲーション（Safe Area Bottom対応） */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .bottom-nav-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      height: var(--nav-height);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 6px 0;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      animation: modalPop 0.18s ease-out;
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+    }
+
+    .preview-box {
+      background: var(--primary-soft);
+      border: 1px solid #c7d2fe;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .preview-pay {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--primary-dark);
+    }
+
+    /* トースト通知 */
+    .toast-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: calc(var(--nav-height) + var(--safe-bottom) + 14px);
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: max-content;
+      max-width: 90vw;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      animation: toastIn 0.2s ease-out;
+    }
+
+    .toast.success { background: var(--emerald); }
+    .toast.error { background: var(--rose); }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">給料管理</div>
+          <div id="header-clock" class="brand-clock tabular">--/-- (--) --:--:--</div>
+        </div>
+      </div>
+      <button id="pwa-status-btn" class="header-btn" onclick="openPwaGuide()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        <span id="pwa-status-label">アプリ化</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="app-main">
+
+    <!-- ==================== タブ1：打刻（ホーム） ==================== -->
+    <section id="view-punch" class="tab-view active">
+      <!-- 今月のクイックサマリー -->
+      <div class="card quick-summary">
+        <div class="quick-summary-top">
+          <span id="home-month-title">今月の見込み給料</span>
+          <span id="home-quick-rate" class="tabular">時給 ¥1,200</span>
+        </div>
+        <div id="home-month-pay" class="quick-summary-amount tabular">¥0</div>
+        <div class="quick-summary-grid">
+          <div>
+            <div class="quick-stat-label">実働時間</div>
+            <div id="home-month-hours" class="quick-stat-val tabular">0時間0分</div>
+          </div>
+          <div>
+            <div class="quick-stat-label">出勤日数</div>
+            <div id="home-month-days" class="quick-stat-val tabular">0日</div>
+          </div>
+          <div>
+            <div class="quick-stat-label">うち深夜</div>
+            <div id="home-month-night" class="quick-stat-val tabular">0時間0分</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- リアルタイム打刻パネル -->
+      <div class="card punch-card">
+        <!-- 未出勤状態 -->
+        <div id="punch-idle-view" class="punch-idle">
+          <div class="status-pill">
+            <span class="status-dot"></span>
+            <span>現在は勤務外です</span>
+          </div>
+          <div id="idle-clock" class="big-clock tabular">--:--:--</div>
+          <div id="idle-date" class="big-date">----年--月--日 (--)</div>
+          <button class="btn btn-emerald" onclick="startShift()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>シフトに入る（出勤）</span>
+          </button>
+        </div>
+
+        <!-- 勤務中・休憩中状態 -->
+        <div id="punch-working-view" class="hidden">
+          <div id="working-banner" class="working-banner">
+            <div>
+              <span class="pulse-dot"></span>
+              <span id="working-status-text">勤務中</span>
+            </div>
+            <div class="tabular">出勤 <span id="working-start-label">--:--</span></div>
+          </div>
+          <div class="working-body">
+            <div class="live-metrics">
+              <div class="metric-box">
+                <div class="metric-label">実働時間</div>
+                <div id="live-work-time" class="metric-value tabular">00:00:00</div>
+                <div class="metric-sub tabular">経過 <span id="live-gross-time">00:00:00</span></div>
+              </div>
+              <div class="metric-box highlight">
+                <div class="metric-label">現在の見込み給料</div>
+                <div id="live-est-pay" class="metric-value tabular">¥0</div>
+                <div class="metric-sub tabular">深夜+ <span id="live-est-night-pay">¥0</span></div>
+              </div>
+            </div>
+
+            <div class="live-sub-bar tabular">
+              <span>休憩: <strong id="live-break-time">0分</strong></span>
+              <span>うち深夜: <strong id="live-night-time" style="color:var(--primary)">0分</strong></span>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-break-toggle" class="btn btn-amber-soft" onclick="toggleBreak()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+                <span id="btn-break-text">休憩に入る</span>
+              </button>
+              <button class="btn btn-rose" onclick="endShift()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+                <span>上がる（退勤）</span>
+              </button>
+            </div>
+
+            <button class="btn btn-ghost-danger" onclick="openCancelPunchModal()">打刻をキャンセルする</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== タブ2：履歴 ==================== -->
+    <section id="view-history" class="tab-view">
+      <!-- 年月セレクター -->
+      <div class="month-selector">
+        <div class="month-nav-group">
+          <button class="icon-btn" onclick="changeMonth(-1)" aria-label="前月">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div id="history-month-label" class="month-label tabular">2026年 12月</div>
+          <button class="icon-btn" onclick="changeMonth(1)" aria-label="翌月">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="goToCurrentMonth()">今月</button>
+      </div>
+
+      <!-- 月間サマリーカード -->
+      <div class="card quick-summary">
+        <div class="quick-summary-top">
+          <span>総支給見込み額</span>
+          <span id="hist-days-badge" class="tabular">出勤 0日 / 0時間0分</span>
+        </div>
+        <div id="hist-total-pay" class="quick-summary-amount tabular">¥0</div>
+        <div class="breakdown-grid tabular">
+          <div class="breakdown-item"><span>基本給</span><strong id="hist-base-pay">¥0</strong></div>
+          <div class="breakdown-item"><span>深夜割増</span><strong id="hist-night-pay">¥0</strong></div>
+          <div class="breakdown-item"><span>残業割増</span><strong id="hist-overtime-pay">¥0</strong></div>
+          <div class="breakdown-item"><span>交通費</span><strong id="hist-transport-pay">¥0</strong></div>
+        </div>
+      </div>
+
+      <!-- 履歴ヘッダー＆手動追加 -->
+      <div class="section-header">
+        <h2 class="section-title">シフト一覧</h2>
+        <button class="btn btn-primary btn-sm" onclick="openShiftModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>シフトを手動追加</span>
+        </button>
+      </div>
+
+      <div id="shift-list-container"></div>
+    </section>
+
+    <!-- ==================== タブ3：設定・バックアップ ==================== -->
+    <section id="view-settings" class="tab-view">
+      <!-- 給料計算設定 -->
+      <div class="card">
+        <h2 class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          給料計算設定
+        </h2>
+
+        <form onsubmit="event.preventDefault(); requestSaveSettings();">
+          <div class="form-group">
+            <label class="form-label">基本時給（円）</label>
+            <input type="number" id="set-base-wage" class="form-input tabular" min="0" step="1" required>
+          </div>
+
+          <div class="sub-box">
+            <div class="form-group">
+              <label class="form-label" style="color:var(--primary-dark)">深夜料金の計算方式</label>
+              <div class="segment-control">
+                <button type="button" id="seg-night-percent" class="segment-btn active" onclick="setNightModeUI('percent')">％増し（倍率）</button>
+                <button type="button" id="seg-night-fixed" class="segment-btn" onclick="setNightModeUI('fixed')">＋固定金額（円）</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label id="label-night-val" class="form-label" style="color:var(--primary-dark)">深夜割増率（%）</label>
+              <input type="number" id="set-night-val" class="form-input tabular" min="0" step="1" required>
+            </div>
+            <div class="form-row-2">
+              <div>
+                <label class="form-label" style="color:var(--primary-dark)">深夜開始</label>
+                <input type="time" id="set-night-start" class="form-input tabular" required>
+              </div>
+              <div>
+                <label class="form-label" style="color:var(--primary-dark)">深夜終了</label>
+                <input type="time" id="set-night-end" class="form-input tabular" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-row" style="margin-bottom:8px;">
+              <input type="checkbox" id="set-ot-enabled">
+              <span>残業割増（1日8時間超え）を適用</span>
+            </label>
+            <div class="form-row-2">
+              <div>
+                <label class="form-label">残業割増率（%）</label>
+                <input type="number" id="set-ot-percent" class="form-input tabular" min="0" max="200" step="1">
+              </div>
+              <div>
+                <label class="form-label">交通費（1シフト/円）</label>
+                <input type="number" id="set-transport" class="form-input tabular" min="0" step="1">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">時間の丸め単位（切り捨て）</label>
+            <select id="set-rounding" class="form-select">
+              <option value="1">1分単位（そのまま計算）</option>
+              <option value="15">15分単位</option>
+              <option value="30">30分単位</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary">設定を保存する</button>
+        </form>
+      </div>
+
+      <!-- バックアップ＆データ管理 -->
+      <div class="card">
+        <h2 class="card-title">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          バックアップ＆データ管理
+        </h2>
+
+        <div id="backup-status-badge" class="backup-badge warn">最終バックアップ: 未実施</div>
+
+        <!-- JSONバックアップ -->
+        <div class="form-group">
+          <label class="form-label">JSONファイルで保存・復元</label>
+          <div class="btn-row">
+            <button class="btn btn-secondary btn-sm" style="width:100%" onclick="exportJsonBackup()">JSON書き出し</button>
+            <button class="btn btn-secondary btn-sm" style="width:100%" onclick="document.getElementById('json-file-input').click()">JSON読み込み</button>
+            <input type="file" id="json-file-input" accept=".json,application/json" class="hidden" onchange="handleJsonFileSelect(event)">
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- テキスト（コピペ）バックアップ -->
+        <div class="form-group">
+          <label class="form-label">テキストでバックアップ（メモ・LINE Keep用）</label>
+          <button class="btn btn-emerald-soft" style="margin-bottom:10px" onclick="copyBackupText()">バックアップ用テキストをコピー</button>
+          <textarea id="restore-textarea" class="form-textarea" rows="3" placeholder="復元したいバックアップテキストをここに貼り付け..."></textarea>
+          <button class="btn btn-secondary" style="margin-top:8px" onclick="handleTextRestore()">貼り付けたテキストから復元</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- CSV出力 -->
+        <div class="form-group">
+          <label class="form-label">CSV出力（Excel / スプレッドシート用）</label>
+          <div class="btn-row">
+            <button class="btn btn-secondary btn-sm" style="width:100%" onclick="exportCsv('month')">表示中の月をCSV</button>
+            <button class="btn btn-secondary btn-sm" style="width:100%" onclick="exportCsv('all')">全期間をCSV</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- PWAガイド & 全データ初期化 -->
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" style="width:100%" onclick="openPwaGuide()">ホーム画面追加ガイド</button>
+          <button class="btn btn-sm" style="width:100%; background:var(--rose-soft); color:var(--rose-dark); border:1px solid #fecdd3;" onclick="openResetStep1()">全データ初期化</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ボトムナビゲーション -->
+  <nav class="bottom-nav" aria-label="メインナビゲーション">
+    <div class="bottom-nav-inner">
+      <button id="nav-punch" class="nav-item active" onclick="switchTab('punch')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>打刻</span>
+      </button>
+      <button id="nav-history" class="nav-item" onclick="switchTab('history')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>履歴</span>
+      </button>
+      <button id="nav-settings" class="nav-item" onclick="switchTab('settings')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== モーダル：シフト追加・編集 ==================== -->
+  <div id="modal-shift" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-shift-title" class="modal-title">シフトを追加</h3>
+        <button class="icon-btn" onclick="closeModal('modal-shift')" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="sf-id">
+        <div class="form-group">
+          <label class="form-label">開始日時</label>
+          <div class="form-row-2">
+            <input type="date" id="sf-start-date" class="form-input" onchange="syncEndDateIfNeeded(); updateShiftPreview();">
+            <input type="time" id="sf-start-time" class="form-input tabular" onchange="syncEndDateIfNeeded(); updateShiftPreview();">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">終了日時（日跨ぎ対応）</label>
+          <div class="form-row-2">
+            <input type="date" id="sf-end-date" class="form-input" onchange="updateShiftPreview()">
+            <input type="time" id="sf-end-time" class="form-input tabular" onchange="updateShiftPreview()">
+          </div>
+        </div>
+        <div class="form-row-2 form-group">
+          <div>
+            <label class="form-label">休憩時間（分）</label>
+            <input type="number" id="sf-break" class="form-input tabular" min="0" step="1" value="0" oninput="updateShiftPreview()">
+          </div>
+          <div>
+            <label class="form-label">メモ（任意）</label>
+            <input type="text" id="sf-memo" class="form-input" placeholder="早番・ヘルプ等">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" id="sf-override-check" onchange="toggleOverrideFields(); updateShiftPreview();">
+            <span>このシフトだけ基本時給・交通費を変更</span>
+          </label>
+        </div>
+
+        <div id="sf-override-box" class="form-row-2 form-group hidden">
+          <div>
+            <label class="form-label">個別 基本時給（円）</label>
+            <input type="number" id="sf-custom-wage" class="form-input tabular" min="0" placeholder="空欄は既定" oninput="updateShiftPreview()">
+          </div>
+          <div>
+            <label class="form-label">個別 交通費（円）</label>
+            <input type="number" id="sf-custom-transport" class="form-input tabular" min="0" placeholder="空欄は既定" oninput="updateShiftPreview()">
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <div style="font-size:12px; color:var(--primary-dark);">
+            <div>実働 <strong id="pv-work" class="tabular">0時間0分</strong> / 深夜 <strong id="pv-night" class="tabular">0分</strong></div>
+            <div style="font-size:11px; margin-top:2px;">基本 <span id="pv-base">¥0</span> + 深夜 <span id="pv-night-pay">¥0</span> + 残業/交通 <span id="pv-other">¥0</span></div>
+          </div>
+          <div id="pv-total" class="preview-pay tabular">¥0</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('modal-shift')">キャンセル</button>
+        <button class="btn btn-primary" onclick="saveShiftFromModal()">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル：汎用確認ダイアログ ==================== -->
+  <div id="modal-confirm" class="modal-backdrop">
+    <div class="modal-sheet" style="max-width:380px;">
+      <div class="modal-header">
+        <h3 id="confirm-title" class="modal-title">確認</h3>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message" style="margin:0; font-size:14px; color:var(--text-sub);"></p>
+      </div>
+      <div class="modal-footer" id="confirm-actions"></div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル：PWAホーム画面追加ガイド ==================== -->
+  <div id="modal-pwa" class="modal-backdrop">
+    <div class="modal-sheet" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 class="modal-title">ホーム画面に追加（アプリ化）</h3>
+        <button class="icon-btn" onclick="closeModal('modal-pwa')">✕</button>
+      </div>
+      <div class="modal-body" style="font-size:14px; color:var(--text-sub);">
+        <div id="pwa-guide-status" class="backup-badge warn" style="width:100%; justify-content:center;">現在はブラウザモードで起動中</div>
+        <p style="margin:0 0 10px; color:var(--text); font-weight:700;">iPhone（Safari）の場合</p>
+        <ol style="margin:0 0 14px; padding-left:20px; line-height:1.7;">
+          <li>画面下部の共有ボタン（□に↑）をタップ</li>
+          <li>メニューから「<strong>ホーム画面に追加</strong>」を選択</li>
+          <li>右上の「追加」をタップして完了</li>
+        </ol>
+        <p style="margin:0 0 10px; color:var(--text); font-weight:700;">Android（Chrome）の場合</p>
+        <ol style="margin:0; padding-left:20px; line-height:1.7;">
+          <li>画面右上のメニュー（︙）をタップ</li>
+          <li>「<strong>アプリをインストール</strong>」または「ホーム画面に追加」を選択</li>
+        </ol>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeModal('modal-pwa')">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トーストコンテナ -->
+  <div id="toast-wrap" class="toast-wrap"></div>
+
+  <script>
+    // =========================================================================
+    // 1. PWA 動的アイコン & Web App Manifest 生成
+    // =========================================================================
+    (function setupPWA() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // 背景グラデーション
+        const grad = ctx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#4f46e5');
+        grad.addColorStop(1, '#7c3aed');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 512, 512, 110);
+        ctx.fill();
+
+        // 時計リング
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.lineWidth = 28;
+        ctx.beginPath();
+        ctx.arc(256, 256, 155, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // ¥マーク
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 175px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('¥', 256, 268);
+
+        const iconUrl = canvas.toDataURL('image/png');
+
+        const appleIcon = document.createElement('link');
+        appleIcon.rel = 'apple-touch-icon';
+        appleIcon.href = iconUrl;
+        document.head.appendChild(appleIcon);
+
+        const favIcon = document.createElement('link');
+        favIcon.rel = 'icon';
+        favIcon.type = 'image/png';
+        favIcon.href = iconUrl;
+        document.head.appendChild(favIcon);
+
+        const manifest = {
+          name: '給料管理 - シフト打刻・給料計算',
+          short_name: '給料管理',
+          display: 'standalone',
+          start_url: '.',
+          background_color: '#f4f6fb',
+          theme_color: '#4f46e5',
+          icons: [
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(blob);
+        document.head.appendChild(manifestLink);
+      } catch (e) {
+        console.warn('PWA setup skipped:', e);
+      }
+    })();
+
+    // =========================================================================
+    // 2. 状態管理 & localStorage
+    // =========================================================================
+    const KEYS = {
+      SETTINGS: 'kyuryoApp_v2_settings',
+      ACTIVE: 'kyuryoApp_v2_active',
+      SHIFTS: 'kyuryoApp_v2_shifts',
+      LAST_BACKUP: 'kyuryoApp_v2_lastBackup'
+    };
+
+    const DEFAULT_SETTINGS = {
+      baseWage: 1200,
+      nightMode: 'percent', // 'percent' | 'fixed'
+      nightValue: 25,
+      nightStart: '22:00',
+      nightEnd: '05:00',
+      overtimeEnabled: true,
+      overtimePercent: 25,
+      transportFee: 0,
+      roundingUnit: 1
+    };
+
+    let settings = { ...DEFAULT_SETTINGS };
+    let activeShift = null; // { startIso, isOnBreak, breakStartIso, totalBreakMs }
+    let shifts = [];
+    let lastBackupIso = null;
+
+    const todayObj = new Date();
+    let viewYear = todayObj.getFullYear();
+    let viewMonth = todayObj.getMonth() + 1;
+    let currentNightModeUI = 'percent';
+
+    const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadAllData();
+      checkPwaStatus();
+      populateSettingsForm();
+      renderAll();
+      tickLiveClock();
+      setInterval(tickLiveClock, 1000);
+    });
+
+    function loadAllData() {
+      try {
+        const s = localStorage.getItem(KEYS.SETTINGS);
+        if (s) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(s) };
+        const a = localStorage.getItem(KEYS.ACTIVE);
+        if (a) activeShift = JSON.parse(a);
+        const sh = localStorage.getItem(KEYS.SHIFTS);
+        if (sh) shifts = JSON.parse(sh);
+        lastBackupIso = localStorage.getItem(KEYS.LAST_BACKUP) || null;
+      } catch (e) {
+        console.error('Load error:', e);
+      }
+    }
+
+    function saveAllData() {
+      try {
+        localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+        if (activeShift) {
+          localStorage.setItem(KEYS.ACTIVE, JSON.stringify(activeShift));
+        } else {
+          localStorage.removeItem(KEYS.ACTIVE);
+        }
+        localStorage.setItem(KEYS.SHIFTS, JSON.stringify(shifts));
+        if (lastBackupIso) {
+          localStorage.setItem(KEYS.LAST_BACKUP, lastBackupIso);
+        }
+      } catch (e) {
+        console.error('Save error:', e);
+      }
+    }
+
+    function checkPwaStatus() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const btn = document.getElementById('pwa-status-btn');
+      const label = document.getElementById('pwa-status-label');
+      const guideStatus = document.getElementById('pwa-guide-status');
+      if (isStandalone) {
+        btn.classList.add('pwa-active');
+        label.textContent = 'PWA起動中';
+        guideStatus.className = 'backup-badge ok';
+        guideStatus.textContent = 'ホーム画面からアプリとして起動中です';
+      } else {
+        btn.classList.remove('pwa-active');
+        label.textContent = 'アプリ化';
+        guideStatus.className = 'backup-badge warn';
+        guideStatus.textContent = '現在はブラウザで表示中（ホーム画面に追加できます）';
+      }
+    }
+
+    // =========================================================================
+    // 3. ユーティリティ
+    // =========================================================================
+    const pad = n => String(n).padStart(2, '0');
+    const fmtYen = n => '¥' + Math.round(n || 0).toLocaleString('ja-JP');
+    const fmtHM = mins => {
+      const m = Math.max(0, Math.floor(mins || 0));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return h > 0 ? `${h}時間${r}分` : `${r}分`;
+    };
+    const timeToMin = str => {
+      const [h, m] = (str || '00:00').split(':').map(Number);
+      return h * 60 + m;
+    };
+    const toLocalDateStr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const toLocalTimeStr = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const escapeHtml = s => String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+    function showToast(msg, type = 'success') {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2600);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function showConfirmDialog(title, message, buttons) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const actions = document.getElementById('confirm-actions');
+      actions.innerHTML = '';
+      buttons.forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = `btn ${b.cls || 'btn-secondary'}`;
+        btn.textContent = b.label;
+        btn.onclick = () => {
+          closeModal('modal-confirm');
+          if (b.onClick) b.onClick();
+        };
+        actions.appendChild(btn);
+      });
+      openModal('modal-confirm');
+    }
+
+    // =========================================================================
+    // 4. 正確な1分単位の給料計算エンジン
+    // =========================================================================
+    /**
+     * 開始日時・終了日時・休憩時間から通常/深夜/残業（重複割増含む）を1分単位で計算
+     */
+    function calculateShift(data, refSettings = settings) {
+      const startDt = new Date(`${data.startDate}T${data.startTime}:00`);
+      const endDt = new Date(`${data.endDate}T${data.endTime}:00`);
+      const grossMinutes = Math.max(0, Math.floor((endDt - startDt) / 60000));
+      const breakMinutes = Math.max(0, Number(data.breakMinutes) || 0);
+
+      const nightStartMin = timeToMin(refSettings.nightStart);
+      const nightEndMin = timeToMin(refSettings.nightEnd);
+
+      const isNight = (dateObj) => {
+        const m = dateObj.getHours() * 60 + dateObj.getMinutes();
+        if (nightStartMin < nightEndMin) {
+          return m >= nightStartMin && m < nightEndMin;
+        }
+        return m >= nightStartMin || m < nightEndMin;
+      };
+
+      // 1分ずつ深夜フラグを記録
+      let rawNormal = 0;
+      let rawNight = 0;
+      const startMs = startDt.getTime();
+      for (let i = 0; i < grossMinutes; i++) {
+        if (isNight(new Date(startMs + i * 60000))) rawNight++;
+        else rawNormal++;
+      }
+
+      // 休憩控除（通常時間から優先控除、不足分を深夜時間から控除）
+      let normalMinutes = rawNormal;
+      let nightMinutes = rawNight;
+      if (breakMinutes > 0) {
+        if (normalMinutes >= breakMinutes) {
+          normalMinutes -= breakMinutes;
+        } else {
+          const rem = breakMinutes - normalMinutes;
+          normalMinutes = 0;
+          nightMinutes = Math.max(0, nightMinutes - rem);
+        }
+      }
+
+      let totalWorkMinutes = normalMinutes + nightMinutes;
+
+      // 丸め単位の適用（切り捨て）
+      const unit = Number(refSettings.roundingUnit) || 1;
+      if (unit > 1) {
+        const rounded = Math.floor(totalWorkMinutes / unit) * unit;
+        const diff = totalWorkMinutes - rounded;
+        if (normalMinutes >= diff) {
+          normalMinutes -= diff;
+        } else {
+          const rem = diff - normalMinutes;
+          normalMinutes = 0;
+          nightMinutes = Math.max(0, nightMinutes - rem);
+        }
+        totalWorkMinutes = normalMinutes + nightMinutes;
+      }
+
+      const baseWage = (data.customWage !== null && data.customWage !== '' && !isNaN(data.customWage))
+        ? Number(data.customWage)
+        : Number(refSettings.baseWage);
+
+      const transportFee = (data.customTransport !== null && data.customTransport !== '' && !isNaN(data.customTransport))
+        ? Number(data.customTransport)
+        : Number(refSettings.transportFee);
+
+      const basePay = (totalWorkMinutes / 60) * baseWage;
+
+      let nightPay = 0;
+      if (refSettings.nightMode === 'percent') {
+        nightPay = (nightMinutes / 60) * baseWage * (Number(refSettings.nightValue) / 100);
+      } else {
+        nightPay = (nightMinutes / 60) * Number(refSettings.nightValue);
+      }
+
+      // 残業割増（1日8時間＝480分超え。深夜時間と重複しても両方の割増が加算される）
+      let overtimeMinutes = 0;
+      let overtimePay = 0;
+      if (refSettings.overtimeEnabled && totalWorkMinutes > 480) {
+        overtimeMinutes = totalWorkMinutes - 480;
+        overtimePay = (overtimeMinutes / 60) * baseWage * (Number(refSettings.overtimePercent) / 100);
+      }
+
+      const totalPay = Math.round(basePay + nightPay + overtimePay + transportFee);
+
+      return {
+        grossMinutes,
+        totalWorkMinutes,
+        normalMinutes,
+        nightMinutes,
+        overtimeMinutes,
+        basePay: Math.round(basePay),
+        nightPay: Math.round(nightPay),
+        overtimePay: Math.round(overtimePay),
+        transportFee,
+        totalPay
+      };
+    }
+
+    // =========================================================================
+    // 5. リアルタイム打刻機能
+    // =========================================================================
+    function startShift() {
+      activeShift = {
+        startIso: new Date().toISOString(),
+        isOnBreak: false,
+        breakStartIso: null,
+        totalBreakMs: 0
+      };
+      saveAllData();
+      renderPunchPanel();
+      tickLiveClock();
+      showToast('出勤しました！お疲れ様です', 'success');
+    }
+
+    function toggleBreak() {
+      if (!activeShift) return;
+      const now = new Date();
+      if (!activeShift.isOnBreak) {
+        activeShift.isOnBreak = true;
+        activeShift.breakStartIso = now.toISOString();
+        showToast('休憩に入りました', 'info');
+      } else {
+        activeShift.totalBreakMs += Math.max(0, now - new Date(activeShift.breakStartIso));
+        activeShift.isOnBreak = false;
+        activeShift.breakStartIso = null;
+        showToast('休憩から戻りました', 'success');
+      }
+      saveAllData();
+      renderPunchPanel();
+      tickLiveClock();
+    }
+
+    function endShift() {
+      if (!activeShift) return;
+      const now = new Date();
+      const start = new Date(activeShift.startIso);
+      let breakMs = activeShift.totalBreakMs;
+      if (activeShift.isOnBreak && activeShift.breakStartIso) {
+        breakMs += Math.max(0, now - new Date(activeShift.breakStartIso));
+      }
+
+      const raw = {
+        id: 'sh_' + Date.now(),
+        startDate: toLocalDateStr(start),
+        startTime: toLocalTimeStr(start),
+        endDate: toLocalDateStr(now),
+        endTime: toLocalTimeStr(now),
+        breakMinutes: Math.floor(breakMs / 60000),
+        memo: '',
+        customWage: null,
+        customTransport: null
+      };
+
+      const calc = calculateShift(raw, settings);
+      shifts.unshift({ ...raw, ...calc });
+      activeShift = null;
+      viewYear = start.getFullYear();
+      viewMonth = start.getMonth() + 1;
+
+      saveAllData();
+      renderAll();
+      showToast(`退勤を記録しました（${fmtYen(calc.totalPay)}）`, 'success');
+    }
+
+    function openCancelPunchModal() {
+      showConfirmDialog(
+        '打刻をキャンセル',
+        '現在計測中のシフトを破棄します。よろしいですか？',
+        [
+          { label: '戻る', cls: 'btn-secondary' },
+          {
+            label: '破棄する',
+            cls: 'btn-rose',
+            onClick: () => {
+              activeShift = null;
+              saveAllData();
+              renderPunchPanel();
+              showToast('打刻をキャンセルしました', 'info');
+            }
+          }
+        ]
+      );
+    }
+
+    function tickLiveClock() {
+      const now = new Date();
+      const clockStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById('header-clock').textContent = `${now.getMonth() + 1}/${now.getDate()} (${WEEKDAYS[now.getDay()]}) ${clockStr}`;
+      document.getElementById('idle-clock').textContent = clockStr;
+      document.getElementById('idle-date').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${WEEKDAYS[now.getDay()]})`;
+
+      if (!activeShift) return;
+
+      const start = new Date(activeShift.startIso);
+      let breakMs = activeShift.totalBreakMs;
+      if (activeShift.isOnBreak && activeShift.breakStartIso) {
+        breakMs += Math.max(0, now - new Date(activeShift.breakStartIso));
+      }
+
+      const grossMs = Math.max(0, now - start);
+      const workMs = Math.max(0, grossMs - breakMs);
+
+      const fmtHMS = ms => {
+        const s = Math.floor(ms / 1000);
+        return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+      };
+
+      document.getElementById('live-work-time').textContent = fmtHMS(workMs);
+      document.getElementById('live-gross-time').textContent = fmtHMS(grossMs);
+      const breakMins = Math.floor(breakMs / 60000);
+      document.getElementById('live-break-time').textContent = `${breakMins}分`;
+
+      const calc = calculateShift({
+        startDate: toLocalDateStr(start),
+        startTime: toLocalTimeStr(start),
+        endDate: toLocalDateStr(now),
+        endTime: toLocalTimeStr(now),
+        breakMinutes: breakMins,
+        customWage: null,
+        customTransport: 0
+      }, settings);
+
+      document.getElementById('live-night-time').textContent = `${calc.nightMinutes}分`;
+      document.getElementById('live-est-pay').textContent = fmtYen(calc.basePay + calc.nightPay + calc.overtimePay);
+      document.getElementById('live-est-night-pay').textContent = fmtYen(calc.nightPay);
+    }
+
+    // =========================================================================
+    // 6. 画面描画（レンダリング）
+    // =========================================================================
+    function renderAll() {
+      renderPunchPanel();
+      renderHomeQuickSummary();
+      renderHistory();
+      renderBackupStatus();
+    }
+
+    function renderPunchPanel() {
+      const idle = document.getElementById('punch-idle-view');
+      const working = document.getElementById('punch-working-view');
+      if (!activeShift) {
+        idle.classList.remove('hidden');
+        working.classList.add('hidden');
+        return;
+      }
+      idle.classList.add('hidden');
+      working.classList.remove('hidden');
+
+      const start = new Date(activeShift.startIso);
+      document.getElementById('working-start-label').textContent = toLocalTimeStr(start);
+
+      const banner = document.getElementById('working-banner');
+      const statusText = document.getElementById('working-status-text');
+      const btnBreak = document.getElementById('btn-break-toggle');
+      const btnBreakText = document.getElementById('btn-break-text');
+
+      if (activeShift.isOnBreak) {
+        banner.classList.add('on-break');
+        statusText.textContent = '休憩中';
+        btnBreak.className = 'btn btn-emerald-soft';
+        btnBreakText.textContent = '休憩から戻る';
+      } else {
+        banner.classList.remove('on-break');
+        statusText.textContent = '勤務中';
+        btnBreak.className = 'btn btn-amber-soft';
+        btnBreakText.textContent = '休憩に入る';
+      }
+    }
+
+    function renderHomeQuickSummary() {
+      const now = new Date();
+      const prefix = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      const list = shifts.filter(s => s.startDate.startsWith(prefix));
+      let pay = 0, work = 0, night = 0;
+      list.forEach(s => {
+        pay += s.totalPay || 0;
+        work += s.totalWorkMinutes || 0;
+        night += s.nightMinutes || 0;
+      });
+      document.getElementById('home-month-title').textContent = `${now.getMonth() + 1}月の見込み給料`;
+      document.getElementById('home-quick-rate').textContent = `時給 ${fmtYen(settings.baseWage)}`;
+      document.getElementById('home-month-pay').textContent = fmtYen(pay);
+      document.getElementById('home-month-hours').textContent = fmtHM(work);
+      document.getElementById('home-month-days').textContent = `${list.length}日`;
+      document.getElementById('home-month-night').textContent = fmtHM(night);
+    }
+
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+      else if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+      renderHistory();
+    }
+
+    function goToCurrentMonth() {
+      const now = new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth() + 1;
+      renderHistory();
+    }
+
+    function renderHistory() {
+      document.getElementById('history-month-label').textContent = `${viewYear}年 ${viewMonth}月`;
+      const prefix = `${viewYear}-${pad(viewMonth)}`;
+      const list = shifts
+        .filter(s => s.startDate.startsWith(prefix))
+        .sort((a, b) => (b.startDate + b.startTime).localeCompare(a.startDate + a.startTime));
+
+      let total = 0, base = 0, night = 0, ot = 0, tr = 0, workM = 0;
+      list.forEach(s => {
+        total += s.totalPay || 0;
+        base += s.basePay || 0;
+        night += s.nightPay || 0;
+        ot += s.overtimePay || 0;
+        tr += s.transportFee || 0;
+        workM += s.totalWorkMinutes || 0;
+      });
+
+      document.getElementById('hist-total-pay').textContent = fmtYen(total);
+      document.getElementById('hist-days-badge').textContent = `出勤 ${list.length}日 / ${fmtHM(workM)}`;
+      document.getElementById('hist-base-pay').textContent = fmtYen(base);
+      document.getElementById('hist-night-pay').textContent = fmtYen(night);
+      document.getElementById('hist-overtime-pay').textContent = fmtYen(ot);
+      document.getElementById('hist-transport-pay').textContent = fmtYen(tr);
+
+      const container = document.getElementById('shift-list-container');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">この月のシフト履歴はまだありません。<br>「打刻」または「シフトを手動追加」から登録できます。</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(s => {
+        const [y, m, d] = s.startDate.split('-').map(Number);
+        const dow = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+        const dowCls = dow === '日' ? 'dow-sun' : (dow === '土' ? 'dow-sat' : 'dow-wk');
+        const isNextDay = s.endDate !== s.startDate;
+        const hasCustom = (s.customWage !== null && s.customWage !== '') || (s.customTransport !== null && s.customTransport !== '');
+
+        return `
+          <div class="shift-item">
+            <div class="shift-top">
+              <div>
+                <div class="shift-date tabular">${m}/${d} <span class="${dowCls}">(${dow})</span>${hasCustom ? '<span class="badge-custom">個別設定</span>' : ''}</div>
+                <div class="shift-time-badge tabular">
+                  ${s.startTime} 〜 ${isNextDay ? '<span class="badge-next">翌</span>' : ''}${s.endTime}
+                </div>
+              </div>
+              <div class="shift-pay tabular">${fmtYen(s.totalPay)}</div>
+            </div>
+            <div class="shift-meta tabular">
+              <span>実働 <strong>${fmtHM(s.totalWorkMinutes)}</strong></span>
+              ${s.nightMinutes > 0 ? `<span class="night-tag">深夜 ${fmtHM(s.nightMinutes)}</span>` : ''}
+              ${s.breakMinutes > 0 ? `<span>休憩 ${s.breakMinutes}分</span>` : ''}
+              ${s.transportFee > 0 ? `<span>交通費 ${fmtYen(s.transportFee)}</span>` : ''}
+            </div>
+            ${s.memo ? `<div class="shift-memo">${escapeHtml(s.memo)}</div>` : ''}
+            <div class="shift-actions">
+              <button class="btn btn-secondary btn-sm" onclick="openShiftModal('${s.id}')">編集</button>
+              <button class="btn btn-sm" style="background:var(--rose-soft); color:var(--rose-dark);" onclick="confirmDeleteShift('${s.id}')">削除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchTab(tab) {
+      ['punch', 'history', 'settings'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('active', t === tab);
+        document.getElementById(`nav-${t}`).classList.toggle('active', t === tab);
+      });
+      if (tab === 'settings') populateSettingsForm();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    // =========================================================================
+    // 7. シフト追加・編集モーダル
+    // =========================================================================
+    function openShiftModal(shiftId = null) {
+      const title = document.getElementById('modal-shift-title');
+      if (shiftId) {
+        const s = shifts.find(x => x.id === shiftId);
+        if (!s) return;
+        title.textContent = 'シフトを編集';
+        document.getElementById('sf-id').value = s.id;
+        document.getElementById('sf-start-date').value = s.startDate;
+        document.getElementById('sf-start-time').value = s.startTime;
+        document.getElementById('sf-end-date').value = s.endDate;
+        document.getElementById('sf-end-time').value = s.endTime;
+        document.getElementById('sf-break').value = s.breakMinutes || 0;
+        document.getElementById('sf-memo').value = s.memo || '';
+        const hasOverride = s.customWage !== null || s.customTransport !== null;
+        document.getElementById('sf-override-check').checked = hasOverride;
+        document.getElementById('sf-custom-wage').value = s.customWage !== null ? s.customWage : '';
+        document.getElementById('sf-custom-transport').value = s.customTransport !== null ? s.customTransport : '';
+      } else {
+        title.textContent = 'シフトを手動追加';
+        const dStr = `${viewYear}-${pad(viewMonth)}-${pad(new Date().getDate())}`;
+        document.getElementById('sf-id').value = '';
+        document.getElementById('sf-start-date').value = dStr;
+        document.getElementById('sf-start-time').value = '17:00';
+        document.getElementById('sf-end-date').value = dStr;
+        document.getElementById('sf-end-time').value = '23:00';
+        document.getElementById('sf-break').value = 0;
+        document.getElementById('sf-memo').value = '';
+        document.getElementById('sf-override-check').checked = false;
+        document.getElementById('sf-custom-wage').value = '';
+        document.getElementById('sf-custom-transport').value = '';
+      }
+      toggleOverrideFields();
+      updateShiftPreview();
+      openModal('modal-shift');
+    }
+
+    function toggleOverrideFields() {
+      const checked = document.getElementById('sf-override-check').checked;
+      document.getElementById('sf-override-box').classList.toggle('hidden', !checked);
+    }
+
+    function syncEndDateIfNeeded() {
+      const sd = document.getElementById('sf-start-date').value;
+      const st = document.getElementById('sf-start-time').value;
+      const et = document.getElementById('sf-end-time').value;
+      if (!sd || !st || !et) return;
+      if (timeToMin(et) < timeToMin(st)) {
+        const next = new Date(`${sd}T00:00:00`);
+        next.setDate(next.getDate() + 1);
+        document.getElementById('sf-end-date').value = toLocalDateStr(next);
+      } else {
+        document.getElementById('sf-end-date').value = sd;
+      }
+    }
+
+    function getShiftModalData() {
+      const useOverride = document.getElementById('sf-override-check').checked;
+      const cw = document.getElementById('sf-custom-wage').value;
+      const ct = document.getElementById('sf-custom-transport').value;
+      return {
+        id: document.getElementById('sf-id').value || ('sh_' + Date.now()),
+        startDate: document.getElementById('sf-start-date').value,
+        startTime: document.getElementById('sf-start-time').value || '00:00',
+        endDate: document.getElementById('sf-end-date').value,
+        endTime: document.getElementById('sf-end-time').value || '00:00',
+        breakMinutes: Number(document.getElementById('sf-break').value) || 0,
+        memo: document.getElementById('sf-memo').value.trim(),
+        customWage: useOverride && cw !== '' ? Number(cw) : null,
+        customTransport: useOverride && ct !== '' ? Number(ct) : null
+      };
+    }
+
+    function updateShiftPreview() {
+      const d = getShiftModalData();
+      if (!d.startDate || !d.endDate) return;
+      const calc = calculateShift(d, settings);
+      document.getElementById('pv-work').textContent = fmtHM(calc.totalWorkMinutes);
+      document.getElementById('pv-night').textContent = `${calc.nightMinutes}分`;
+      document.getElementById('pv-base').textContent = fmtYen(calc.basePay);
+      document.getElementById('pv-night-pay').textContent = fmtYen(calc.nightPay);
+      document.getElementById('pv-other').textContent = fmtYen(calc.overtimePay + calc.transportFee);
+      document.getElementById('pv-total').textContent = fmtYen(calc.totalPay);
+    }
+
+    function saveShiftFromModal() {
+      const d = getShiftModalData();
+      if (!d.startDate || !d.endDate) {
+        showToast('日付を入力してください', 'error');
+        return;
+      }
+      const startDt = new Date(`${d.startDate}T${d.startTime}:00`);
+      const endDt = new Date(`${d.endDate}T${d.endTime}:00`);
+      if (endDt <= startDt) {
+        showToast('終了日時は開始日時より後にしてください', 'error');
+        return;
+      }
+
+      const calc = calculateShift(d, settings);
+      const item = { ...d, ...calc };
+      const idx = shifts.findIndex(x => x.id === item.id);
+      if (idx >= 0) {
+        shifts[idx] = item;
+        showToast('シフトを更新しました', 'success');
+      } else {
+        shifts.unshift(item);
+        showToast('シフトを追加しました', 'success');
+      }
+
+      const [y, m] = item.startDate.split('-').map(Number);
+      viewYear = y;
+      viewMonth = m;
+
+      saveAllData();
+      closeModal('modal-shift');
+      renderAll();
+    }
+
+    function confirmDeleteShift(id) {
+      const s = shifts.find(x => x.id === id);
+      if (!s) return;
+      showConfirmDialog(
+        'シフトを削除',
+        `${s.startDate} (${s.startTime}〜${s.endTime}) の記録を削除しますか？`,
+        [
+          { label: 'キャンセル', cls: 'btn-secondary' },
+          {
+            label: '削除する',
+            cls: 'btn-rose',
+            onClick: () => {
+              shifts = shifts.filter(x => x.id !== id);
+              saveAllData();
+              renderAll();
+              showToast('シフトを削除しました', 'info');
+            }
+          }
+        ]
+      );
+    }
+
+    // =========================================================================
+    // 8. 給料設定
+    // =========================================================================
+    function populateSettingsForm() {
+      document.getElementById('set-base-wage').value = settings.baseWage;
+      setNightModeUI(settings.nightMode);
+      document.getElementById('set-night-val').value = settings.nightValue;
+      document.getElementById('set-night-start').value = settings.nightStart;
+      document.getElementById('set-night-end').value = settings.nightEnd;
+      document.getElementById('set-ot-enabled').checked = settings.overtimeEnabled;
+      document.getElementById('set-ot-percent').value = settings.overtimePercent;
+      document.getElementById('set-transport').value = settings.transportFee;
+      document.getElementById('set-rounding').value = settings.roundingUnit;
+    }
+
+    function setNightModeUI(mode) {
+      currentNightModeUI = mode;
+      document.getElementById('seg-night-percent').classList.toggle('active', mode === 'percent');
+      document.getElementById('seg-night-fixed').classList.toggle('active', mode === 'fixed');
+      document.getElementById('label-night-val').textContent = mode === 'percent' ? '深夜割増率（%）' : '深夜増額金額（円/時）';
+    }
+
+    function requestSaveSettings() {
+      const nextSettings = {
+        baseWage: Number(document.getElementById('set-base-wage').value) || 0,
+        nightMode: currentNightModeUI,
+        nightValue: Number(document.getElementById('set-night-val').value) || 0,
+        nightStart: document.getElementById('set-night-start').value || '22:00',
+        nightEnd: document.getElementById('set-night-end').value || '05:00',
+        overtimeEnabled: document.getElementById('set-ot-enabled').checked,
+        overtimePercent: Number(document.getElementById('set-ot-percent').value) || 0,
+        transportFee: Number(document.getElementById('set-transport').value) || 0,
+        roundingUnit: Number(document.getElementById('set-rounding').value) || 1
+      };
+
+      if (shifts.length === 0) {
+        applyNewSettings(nextSettings, false);
+        return;
+      }
+
+      showConfirmDialog(
+        '過去のシフトへの適用',
+        '新しい給料設定を過去のシフトにも適用して再計算しますか？（個別上書きした時給・交通費は維持されます）',
+        [
+          { label: '今後のみ適用', cls: 'btn-secondary', onClick: () => applyNewSettings(nextSettings, false) },
+          { label: '過去も再計算', cls: 'btn-primary', onClick: () => applyNewSettings(nextSettings, true) }
+        ]
+      );
+    }
+
+    function applyNewSettings(nextSettings, recalc) {
+      settings = nextSettings;
+      if (recalc) {
+        shifts = shifts.map(s => ({ ...s, ...calculateShift(s, settings) }));
+        showToast('設定を保存し、過去シフトを再計算しました', 'success');
+      } else {
+        showToast('設定を保存しました', 'success');
+      }
+      saveAllData();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 9. バックアップ＆復元・CSV出力・初期化
+    // =========================================================================
+    function renderBackupStatus() {
+      const badge = document.getElementById('backup-status-badge');
+      if (!lastBackupIso) {
+        badge.className = 'backup-badge warn';
+        badge.textContent = '最終バックアップ: 未実施（定期的な保存をおすすめします）';
+      } else {
+        const d = new Date(lastBackupIso);
+        badge.className = 'backup-badge ok';
+        badge.textContent = `最終バックアップ: ${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+    }
+
+    function buildBackupPayload() {
+      return {
+        app: 'kyuryo-kanri-pwa',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        settings,
+        activeShift,
+        shifts
+      };
+    }
+
+    function markBackupDone() {
+      lastBackupIso = new Date().toISOString();
+      saveAllData();
+      renderBackupStatus();
+    }
+
+    function exportJsonBackup() {
+      const payload = buildBackupPayload();
+      const now = new Date();
+      const fname = `kyuryo-backup-${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.json`;
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, fname);
+      markBackupDone();
+      showToast('JSONバックアップを保存しました', 'success');
+    }
+
+    function copyBackupText() {
+      const text = JSON.stringify(buildBackupPayload());
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, 999999);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+
+      if (ok) {
+        markBackupDone();
+        showToast('バックアップ用テキストをコピーしました', 'success');
+      } else {
+        showToast('コピーに失敗しました', 'error');
+      }
+    }
+
+    function handleJsonFileSelect(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => processBackupImport(e.target.result);
+      reader.readAsText(file);
+    }
+
+    function handleTextRestore() {
+      const text = document.getElementById('restore-textarea').value.trim();
+      if (!text) {
+        showToast('バックアップテキストを貼り付けてください', 'error');
+        return;
+      }
+      processBackupImport(text, () => {
+        document.getElementById('restore-textarea').value = '';
+      });
+    }
+
+    function processBackupImport(rawText, onSuccessCb) {
+      let data;
+      try {
+        data = JSON.parse(rawText);
+      } catch (e) {
+        showToast('JSONの形式が正しくありません', 'error');
+        return;
+      }
+
+      if (!data || !Array.isArray(data.shifts) || typeof data.settings !== 'object') {
+        showToast('このアプリのバックアップデータではありません', 'error');
+        return;
+      }
+
+      const dtStr = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '不明';
+      showConfirmDialog(
+        'バックアップから復元',
+        `バックアップ日時: ${dtStr} / シフト件数: ${data.shifts.length}件\n復元方法を選択してください。`,
+        [
+          {
+            label: '既存データに統合',
+            cls: 'btn-secondary',
+            onClick: () => {
+              const existingIds = new Set(shifts.map(s => s.id));
+              let added = 0;
+              data.shifts.forEach(s => {
+                if (!existingIds.has(s.id)) {
+                  shifts.push(s);
+                  added++;
+                }
+              });
+              saveAllData();
+              renderAll();
+              if (onSuccessCb) onSuccessCb();
+              showToast(`${added}件のシフトを統合しました`, 'success');
+            }
+          },
+          {
+            label: 'すべて上書き復元',
+            cls: 'btn-primary',
+            onClick: () => {
+              settings = { ...DEFAULT_SETTINGS, ...data.settings };
+              shifts = data.shifts;
+              activeShift = data.activeShift || null;
+              saveAllData();
+              populateSettingsForm();
+              renderAll();
+              if (onSuccessCb) onSuccessCb();
+              showToast('データをすべて復元しました', 'success');
+            }
+          }
+        ]
+      );
+    }
+
+    function exportCsv(scope) {
+      let target = [...shifts];
+      let suffix = 'all';
+      if (scope === 'month') {
+        const prefix = `${viewYear}-${pad(viewMonth)}`;
+        target = target.filter(s => s.startDate.startsWith(prefix));
+        suffix = `${viewYear}${pad(viewMonth)}`;
+      }
+      target.sort((a, b) => (a.startDate + a.startTime).localeCompare(b.startDate + b.startTime));
+
+      if (target.length === 0) {
+        showToast('出力するシフトデータがありません', 'error');
+        return;
+      }
+
+      const headers = ['開始日', '開始時刻', '終了日', '終了時刻', '休憩(分)', '実働(分)', '深夜(分)', '残業(分)', '基本給', '深夜割増', '残業割増', '交通費', '総支給額', 'メモ'];
+      const rows = target.map(s => [
+        s.startDate, s.startTime, s.endDate, s.endTime,
+        s.breakMinutes || 0, s.totalWorkMinutes || 0, s.nightMinutes || 0, s.overtimeMinutes || 0,
+        s.basePay || 0, s.nightPay || 0, s.overtimePay || 0, s.transportFee || 0, s.totalPay || 0,
+        `"${String(s.memo || '').replace(/"/g, '""')}"`
+      ].join(','));
+
+      // UTF-8 BOM付きでExcelの文字化けを防止
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      downloadBlob(blob, `kyuryo-shifts-${suffix}.csv`);
+      showToast('CSVファイルを出力しました', 'success');
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function openPwaGuide() {
+      checkPwaStatus();
+      openModal('modal-pwa');
+    }
+
+    function openResetStep1() {
+      showConfirmDialog(
+        '全データ初期化（1/2）',
+        'すべてのシフト履歴・設定・打刻データが削除されます。事前にバックアップを取ることをおすすめします。',
+        [
+          { label: 'キャンセル', cls: 'btn-secondary' },
+          { label: '次へ進む', cls: 'btn-rose', onClick: openResetStep2 }
+        ]
+      );
+    }
+
+    function openResetStep2() {
+      showConfirmDialog(
+        '最終確認（2/2）',
+        '本当にすべてのデータを初期化しますか？この操作は取り消せません。',
+        [
+          { label: 'やめる', cls: 'btn-secondary' },
+          {
+            label: '完全に初期化する',
+            cls: 'btn-rose',
+            onClick: () => {
+              Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+              settings = { ...DEFAULT_SETTINGS };
+              activeShift = null;
+              shifts = [];
+              lastBackupIso = null;
+              populateSettingsForm();
+              renderAll();
+              showToast('すべてのデータを初期化しました', 'info');
+            }
+          }
+        ]
+      );
+    }
+  </script>
+</body>
+</html>
